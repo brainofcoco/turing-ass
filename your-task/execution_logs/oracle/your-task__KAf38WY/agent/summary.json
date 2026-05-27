@@ -1,0 +1,27 @@
+{
+  "modules_changed": [
+    "httpx/_config.py",
+    "httpx/_exceptions.py",
+    "httpx/_auth.py",
+    "httpx/_status_codes.py",
+    "httpx/_decoders.py",
+    "httpx/_transports/default.py",
+    "httpx/_models.py",
+    "httpx/_client.py",
+    "CHANGELOG.md"
+  ],
+  "new_classes": [
+    "_RetryPolicy",
+    "RetryExhausted",
+    "BearerTokenRefreshAuth",
+    "RetryTransport"
+  ],
+  "new_helpers": [
+    "is_retryable_status",
+    "_decoder_for_encoding",
+    "Response.iter_with_retry",
+    "Client.set_retry_policy",
+    "AsyncClient.set_retry_policy"
+  ],
+  "changelog_entry": "CHANGELOG.md"
+}

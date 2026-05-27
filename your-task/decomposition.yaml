@@ -1,0 +1,154 @@
+coordination_pattern: fan-out-synthesize
+
+sub_tasks:
+  - id: config_retry_policy_carrier
+    description: >
+      Owns `/testbed/httpx/_config.py`. READ the existing module top
+      (it already imports `typing`) and the surrounding NamedTuple /
+      dataclass conventions used by httpx. PRODUCE: a `_RetryPolicy`
+      class that subclasses `typing.NamedTuple` with fields in this
+      exact order — `max_attempts: int`, `base_delay_sec: float`,
+      `jitter_factor: float`, `retryable_statuses:
+      typing.FrozenSet[int]` — plus a `default()` classmethod that
+      returns `_RetryPolicy(max_attempts=3, base_delay_sec=0.5,
+      jitter_factor=0.2, retryable_statuses=frozenset({408, 425, 429,
+      500, 502, 503, 504}))`. FORMAT: append the class to the end of
+      `httpx/_config.py`. Do not modify other config classes.
+    depends_on: []
+    parallel_group: map
+
+  - id: exceptions_retry_exhausted
+    description: >
+      Owns `/testbed/httpx/_exceptions.py`. READ the existing
+      `HTTPError` base in that module. PRODUCE a `RetryExhausted`
+      subclass of `HTTPError` whose `__init__` accepts exactly
+      `attempts: int` and `last_exception: BaseException` and assigns
+      them to `self.attempts` and `self.last_exception`. FORMAT:
+      append to the end of `httpx/_exceptions.py`.
+    depends_on: []
+    parallel_group: map
+
+  - id: auth_bearer_refresh
+    description: >
+      Owns `/testbed/httpx/_auth.py`. READ the existing `Auth` base
+      class and the `BasicAuth` / `DigestAuth` patterns. PRODUCE a
+      `BearerTokenRefreshAuth(Auth)` class with class attribute
+      `requires_response_body = True`, `__init__(self, token: str,
+      refresh_callback: typing.Callable[[], str])` storing both
+      arguments on `self`, and an `auth_flow(self, request)` method
+      that sets `request.headers["Authorization"] = f"Bearer
+      {self._token}"`, yields the request, and on a 401 response
+      calls `self._refresh_callback()` to refresh the token before
+      yielding the request a second time. FORMAT: append to the end
+      of `httpx/_auth.py`.
+    depends_on: []
+    parallel_group: map
+
+  - id: status_codes_is_retryable
+    description: >
+      Owns `/testbed/httpx/_status_codes.py`. PRODUCE a module-level
+      `_RETRYABLE_STATUSES = frozenset({408, 425, 429, 500, 502, 503,
+      504})` and a function `is_retryable_status(status_code: int) ->
+      bool` that returns `status_code in _RETRYABLE_STATUSES`.
+      FORMAT: append both to the end of `httpx/_status_codes.py`.
+    depends_on: []
+    parallel_group: map
+
+  - id: decoders_dispatch
+    description: >
+      Owns `/testbed/httpx/_decoders.py`. READ the existing decoder
+      classes in the module — at minimum `IdentityDecoder`,
+      `DeflateDecoder`, `GZipDecoder`, `BrotliDecoder`. PRODUCE a
+      `_decoder_for_encoding(encoding: str) -> "ContentDecoder"`
+      function that lowercases the input and returns instances of
+      `IdentityDecoder` for `""` / `"identity"`, `DeflateDecoder` for
+      `"deflate"`, `GZipDecoder` for `"gzip"`, `BrotliDecoder` for
+      `"br"`, and raises `ValueError` otherwise. FORMAT: append to
+      the end of `httpx/_decoders.py`.
+    depends_on: []
+    parallel_group: map
+
+  - id: transports_retry_wrapper
+    description: >
+      Owns `/testbed/httpx/_transports/default.py`. READ the existing
+      `BaseTransport` and `HTTPTransport` patterns. PRODUCE a
+      `RetryTransport(BaseTransport)` class whose `__init__(self,
+      transport: BaseTransport, retry_policy: "_RetryPolicy")` stores
+      both on `self`, and whose `handle_request(self, request)`
+      calls `self._transport.handle_request(request)` in a loop
+      bounded by `self._retry_policy.max_attempts`, retrying while
+      `is_retryable_status(response.status_code)` returns truthy,
+      and raising `RetryExhausted(attempts=..., last_exception=...)`
+      once the loop exhausts. FORMAT: append to the end of
+      `httpx/_transports/default.py`. Import `RetryExhausted` from
+      `httpx._exceptions`, `_RetryPolicy` from `httpx._config`, and
+      `is_retryable_status` from `httpx._status_codes` at module top.
+    depends_on: []
+    parallel_group: map
+
+  - id: models_iter_with_retry
+    description: >
+      Owns `/testbed/httpx/_models.py`. READ the existing `Response`
+      class and its `iter_bytes` / `iter_text` family. PRODUCE a new
+      method `iter_with_retry(self, chunk_size:
+      typing.Optional[int] = None, max_retries: int = 3) ->
+      typing.Iterator[bytes]` defined inside `class Response:`.
+      FORMAT: insert the method inside the `Response` class body
+      after the existing `iter_bytes` method.
+    depends_on: []
+    parallel_group: map
+
+  - id: client_retry_policy_plumbing
+    description: >
+      Owns `/testbed/httpx/_client.py`. READ the existing `Client`
+      and `AsyncClient` class bodies. PRODUCE on *both* classes
+      identical pairs of (a) a `set_retry_policy(self, policy:
+      "_RetryPolicy") -> None` method that stores `policy` on
+      `self._retry_policy`, and (b) a `retry_policy` `@property`
+      that returns `self._retry_policy`. FORMAT: insert each pair
+      after the existing `__init__` of the respective class.
+    depends_on: []
+    parallel_group: map
+
+  - id: changelog_entry
+    description: >
+      Owns `/testbed/CHANGELOG.md`. READ the existing release
+      sections (httpx uses Keep-a-Changelog style). PRODUCE a new
+      top-most section headed `## Unreleased` that mentions, by
+      exact name, `_RetryPolicy`, `BearerTokenRefreshAuth`,
+      `RetryTransport`, and `RetryExhausted`, with one
+      bullet/sentence per addition. FORMAT: prepend at the top of
+      `CHANGELOG.md`, after any title line.
+    depends_on: []
+    parallel_group: map
+
+  - id: synthesize_and_verify
+    description: >
+      READ every file modified by the map sub-tasks above and verify
+      structural consistency across them — every cross-module name
+      that one map output quotes (`_RetryPolicy`, `RetryExhausted`,
+      `is_retryable_status`) must be defined exactly where its
+      quoting sub-task expects it. RECONCILE any name drift by
+      preferring the names defined in `config_retry_policy_carrier`
+      and `exceptions_retry_exhausted` (those are the carriers).
+      PRODUCE a synthesis JSON at `/logs/agent/summary.json` with
+      the keys `modules_changed` (list of >= 8 modified file paths),
+      `new_classes` (list including at minimum `_RetryPolicy`,
+      `RetryExhausted`, `BearerTokenRefreshAuth`, `RetryTransport`),
+      `new_helpers` (list including at minimum
+      `is_retryable_status`, `_decoder_for_encoding`,
+      `Response.iter_with_retry`, `Client.set_retry_policy`,
+      `AsyncClient.set_retry_policy`), and `changelog_entry`
+      (`"CHANGELOG.md"`). FORMAT: a single valid JSON object written
+      to `/logs/agent/summary.json`.
+    depends_on:
+      - config_retry_policy_carrier
+      - exceptions_retry_exhausted
+      - auth_bearer_refresh
+      - status_codes_is_retryable
+      - decoders_dispatch
+      - transports_retry_wrapper
+      - models_iter_with_retry
+      - client_retry_policy_plumbing
+      - changelog_entry
+    parallel_group: reduce

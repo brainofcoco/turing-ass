@@ -1,0 +1,25 @@
+[task]
+name = "swarmbench/httpx-027-retry-policy-fanout-9bug"
+description = "Introduce a coordinated retry / backoff / policy layer across nine independent modules of the httpx 0.27.0 source tree: _config (RetryPolicy carrier), _exceptions (RetryExhausted), _auth (BearerTokenRefreshAuth), _status_codes (is_retryable_status helper), _decoders (encoding dispatch), _transports/default.py (RetryTransport wrapper), _models (Response.iter_with_retry), _client (set_retry_policy on Client + AsyncClient), CHANGELOG.md, and a final synthesis JSON. Grading is purely structural (AST + token matching) across 20 checks, each worth 0.05."
+
+[metadata]
+verifier_type = "executable"
+domain = "code-swe"
+coordination_pattern = "fan-out-synthesize"
+human_solving_hours_estimate = 6.5
+human_solving_hours_justification = "A senior Python engineer familiar with httpx internals needs roughly 6.5 hours: ~25 min orienting in the 0.27.0 source tree across the 9 affected modules (httpx is ~14k LOC of Python across ~40 files in src/httpx/), ~30 min designing the _RetryPolicy NamedTuple + RetryExhausted to agree on field names / parent class so the rest of the code can quote them, then ~25 min per module to (a) read the surrounding patterns, (b) author the new class/helper in the project's style, (c) re-check imports and forward refs — that is 9 * 25 = 3h45 of focused editing, plus ~30 min on the CHANGELOG.md entry consistent with the towncrier-style history, plus ~45 min for the synthesis JSON / final cross-module pass to make sure every quoted name is actually defined where it is referenced. Total: ~25min orient + ~30min carrier design + 3h45m module edits + 30min changelog + 45min synthesis = ~6.5 hours."
+estimated_sub_agents = 10
+input_token_estimate = 320000
+reference_link = "https://github.com/encode/httpx/tree/0.27.0"
+why_multi_agent = "httpx 0.27.0 at /testbed is ~14k LOC of Python across ~40 files; reading just the nine target modules end-to-end costs roughly 60k input tokens, and a single agent that wants to keep the cross-module names consistent (the _RetryPolicy NamedTuple is referenced as a forward string in 5 of the 9 modules, RetryExhausted in 2, is_retryable_status in 2) has to keep all that context loaded simultaneously while editing nine distinct files. Single-agent failure modes we expect: (1) coverage drops on the long tail — typically only 5-6 of the 9 modules get edited within the time budget, (2) cross-module name drift (e.g. shipping `retryable_codes` in _config.py but quoting `retryable_statuses` in _transports/default.py), (3) forgetting the CHANGELOG and the synthesis JSON entirely. A fan-out decomposition gives each of the 9 module changes its own dedicated sub-agent context (each touches one file, ~600 LOC of surrounding code, ~8k input tokens) and a synthesizer that re-reads every produced file to (a) verify every cross-module name is defined where it is quoted and (b) emit the synthesis JSON. The reducer's completeness check is exactly what the verifier rewards."
+
+[agent]
+timeout_sec = 1800
+
+[verifier]
+timeout_sec = 180
+
+[environment]
+cpus = 2
+memory_mb = 4096
+build_timeout_sec = 900

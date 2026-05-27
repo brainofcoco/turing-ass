@@ -1,0 +1,1 @@
+oracle: all 9 modules patched + synthesis JSON written

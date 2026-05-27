@@ -1,0 +1,23 @@
+PASS  0.05  A1_retry_policy_named_tuple_subclass
+PASS  0.05  A2_retry_policy_fields_exact_order
+PASS  0.05  A3_retry_policy_default_factory
+PASS  0.05  B1_retry_exhausted_subclasses_http_error
+PASS  0.05  B2_retry_exhausted_init_signature
+PASS  0.05  C1_bearer_token_refresh_auth_class
+PASS  0.05  C2_auth_flow_handles_401_refresh
+PASS  0.05  D1_is_retryable_status_signature
+PASS  0.05  D2_retryable_status_set_literals
+PASS  0.05  E1_decoder_for_encoding_signature
+PASS  0.05  E2_decoder_dispatch_table
+PASS  0.05  F1_retry_transport_subclasses_base_transport
+PASS  0.05  F2_retry_transport_handle_request_loop
+PASS  0.05  G1_response_iter_with_retry_defined
+PASS  0.05  G2_response_iter_with_retry_signature
+PASS  0.05  H1_set_retry_policy_on_both_clients
+PASS  0.05  H2_retry_policy_property_on_both_clients
+PASS  0.05  I1_changelog_has_unreleased_section
+PASS  0.05  I2_changelog_mentions_all_new_names
+PASS  0.05  J1_synthesis_summary_json_complete
+
+TOTAL  1.0000  (20/20 checks passed)
+FINAL_REWARD=1.0
